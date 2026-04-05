@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="利回りチェック">
+<title>配当利回りチェック</title>
+<style>
+  :root {
+    --bg: #f5f4f0;
+    --card: #ffffff;
+    --text: #1a1a1a;
+    --sub: #888780;
+    --border: rgba(0,0,0,0.08);
+    --green: #3B6D11;
+    --green-bg: #EAF3DE;
+    --amber: #854F0B;
+    --amber-bg: #FAEEDA;
+    --red: #A32D2D;
+    --red-bg: #FCEBEB;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { font-family: -apple-system, 'Hiragino Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  .header { background: var(--card); border-bottom: 0.5px solid var(--border); padding: 14px 16px 12px; position: sticky; top: 0; z-index: 10; }
+  .header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .app-title { font-size: 15px; font-weight: 600; }
+  .update-time { font-size: 11px; color: var(--sub); }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .stat { background: var(--bg); border-radius: 8px; padding: 7px 10px; text-align: center; }
+  .stat-label { font-size: 9px; color: var(--sub); margin-bottom: 2px; letter-spacing: 0.03em; }
+  .stat-val { font-size: 16px; font-weight: 600; }
+
+  .refresh-btn { width: calc(100% - 32px); margin: 10px 16px 0; padding: 11px; border-radius: 10px; border: none; background: var(--text); color: #fff; font-size: 14px; font-weight: 500; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .refresh-btn:active { opacity: 0.8; transform: scale(0.98); }
+  .refresh-btn.loading { opacity: 0.6; pointer-events: none; }
+
+  .section { padding: 14px 16px 4px; }
+  .section-label { font-size: 10px; font-weight: 600; color: var(--sub); letter-spacing: 0.08em; text-transform: uppercase; }
+
+  .cards { padding: 0 16px 100px; }
+  .card { background: var(--card); border-radius: 12px; border: 0.5px solid var(--border); padding: 12px 14px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; }
+  .card-left { flex: 1; min-width: 0; }
+  .card-code { font-size: 10px; color: var(--sub); margin-bottom: 1px; font-variant-numeric: tabular-nums; }
+  .card-name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
+  .card-price { font-size: 11px; color: var(--sub); margin-top: 3px; }
+  .chg-down { color: var(--red); }
+  .chg-up { color: var(--green); }
+  .card-right { text-align: right; flex-shrink: 0; margin-left: 8px; }
+  .yield-badge { display: inline-block; padding: 2px 7px; border-radius: 20px; font-size: 10px; font-weight: 600; margin-bottom: 3px; }
+  .badge-hi { background: var(--green-bg); color: var(--green); }
+  .badge-mid { background: var(--amber-bg); color: var(--amber); }
+  .yield-num { font-size: 22px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+  .yield-hi { color: var(--green); }
+  .yield-mid { color: var(--amber); }
+  .yield-lo { color: var(--text); }
+  .yield-na { color: var(--sub); font-size: 14px; }
+
+  .error-card { background: var(--red-bg); border-color: rgba(162,45,45,0.15); }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .progress-bar { height: 3px; background: var(--border); margin-top: 8px; border-radius: 2px; overflow: hidden; display: none; }
+  .progress-fill { height: 100%; background: var(--text); border-radius: 2px; transition: width 0.3s; width: 0%; }
+
+  .footer-note { text-align: center; font-size: 10px; color: var(--sub); padding: 8px 16px 4px; }
+
+  .filter-bar { padding: 8px 16px 0; }
+  .filter-bar input { width: 100%; padding: 8px 12px; border-radius: 8px; border: 0.5px solid var(--border); background: var(--card); font-size: 13px; color: var(--text); outline: none; }
+  .filter-bar input::placeholder { color: var(--sub); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-top">
+    <span class="app-title">配当利回りチェック</span>
+    <span class="update-time" id="update-time">未取得</span>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="stat-label">銘柄数</div><div class="stat-val" id="stat-total">84</div></div>
+    <div class="stat"><div class="stat-label">平均利回り</div><div class="stat-val" id="stat-avg">-</div></div>
+    <div class="stat"><div class="stat-label">最高利回り</div><div class="stat-val" id="stat-max" style="color:var(--green)">-</div></div>
+  </div>
+  <div class="progress-bar" id="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+</div>
+
+<button class="refresh-btn" id="refresh-btn" onclick="fetchAll()">
+  <span id="btn-icon">↻</span>
+  <span id="btn-label">株価・利回りを取得</span>
+</button>
+
+<div class="filter-bar">
+  <input type="text" id="filter-input" placeholder="銘柄名・コードで絞り込み" oninput="renderCards()" />
+</div>
+
+<div id="content"></div>
+
+<script>
+const STOCKS = [
+  {code:'1343',name:'NF J-REIT',type:'大型'},
+  {code:'1414',name:'ショーボンドHD',type:'中小型'},
+  {code:'1928',name:'積水ハウス',type:'大型'},
+  {code:'1951',name:'エクシオグループ',type:'中小型'},
+  {code:'1976',name:'明星工業',type:'中小型'},
+  {code:'2003',name:'日東富士製粉',type:'中小型'},
+  {code:'2169',name:'CDS',type:'中小型'},
+  {code:'2296',name:'伊藤ハム米久HLDGS',type:'中小型'},
+  {code:'2301',name:'学情',type:'中小型'},
+  {code:'2317',name:'システナ',type:'中小型'},
+  {code:'2379',name:'ディップ',type:'中小型'},
+  {code:'2659',name:'サンエー',type:'中小型'},
+  {code:'2914',name:'日本たばこ産業',type:'大型'},
+  {code:'3003',name:'ヒューリック',type:'大型'},
+  {code:'3076',name:'あいホールディングス',type:'中小型'},
+  {code:'3166',name:'OCHIホールディングス',type:'中小型'},
+  {code:'3172',name:'ティーライフ',type:'中小型'},
+  {code:'3179',name:'シュッピン',type:'中小型'},
+  {code:'3333',name:'あさひ',type:'中小型'},
+  {code:'3817',name:'SRAホールディングス',type:'中小型'},
+  {code:'3834',name:'朝日ネット',type:'中小型'},
+  {code:'3901',name:'マークラインズ',type:'中小型'},
+  {code:'3924',name:'ランドコンピュータ',type:'中小型'},
+  {code:'4008',name:'住友精化',type:'中小型'},
+  {code:'4041',name:'日本曹達',type:'中小型'},
+  {code:'4042',name:'東ソー',type:'中小型'},
+  {code:'4205',name:'日本ゼオン',type:'中小型'},
+  {code:'4248',name:'竹本容器',type:'中小型'},
+  {code:'4318',name:'クイック',type:'中小型'},
+  {code:'4502',name:'武田薬品',type:'大型'},
+  {code:'4641',name:'アルプス技研',type:'中小型'},
+  {code:'4659',name:'エイジス',type:'中小型'},
+  {code:'4661',name:'オリエンタルランド',type:'大型'},
+  {code:'4674',name:'クレスコ',type:'中小型'},
+  {code:'4743',name:'アイティフォー',type:'中小型'},
+  {code:'4765',name:'SBIグローバルアセット',type:'中小型'},
+  {code:'5334',name:'日本特殊陶業',type:'中小型'},
+  {code:'5388',name:'クニミネ工業',type:'中小型'},
+  {code:'5970',name:'ジーテクト',type:'中小型'},
+  {code:'6073',name:'アサンテ',type:'中小型'},
+  {code:'6087',name:'アビスト',type:'中小型'},
+  {code:'6250',name:'やまびこ',type:'中小型'},
+  {code:'6345',name:'アイチコーポレーション',type:'中小型'},
+  {code:'6381',name:'アネスト岩田',type:'中小型'},
+  {code:'6432',name:'竹内製作所',type:'中小型'},
+  {code:'6539',name:'MS-Japan',type:'中小型'},
+  {code:'6652',name:'IDEC',type:'中小型'},
+  {code:'6785',name:'鈴木',type:'中小型'},
+  {code:'7483',name:'ドウシシャ',type:'中小型'},
+  {code:'7723',name:'愛知時計',type:'中小型'},
+  {code:'7740',name:'タムロン',type:'中小型'},
+  {code:'7820',name:'ニホンフラッシュ',type:'中小型'},
+  {code:'7931',name:'未来工業',type:'中小型'},
+  {code:'7989',name:'立川ブラインド',type:'中小型'},
+  {code:'7994',name:'オカムラ',type:'中小型'},
+  {code:'7995',name:'バルカー',type:'中小型'},
+  {code:'8001',name:'伊藤忠',type:'大型'},
+  {code:'8002',name:'丸紅',type:'大型'},
+  {code:'8031',name:'三井物産',type:'大型'},
+  {code:'8058',name:'三菱商事',type:'大型'},
+  {code:'8130',name:'サンゲツ',type:'中小型'},
+  {code:'8136',name:'サンリオ',type:'中小型'},
+  {code:'8306',name:'三菱UFJフィナンシャルG',type:'大型'},
+  {code:'8309',name:'三井住友トラストグループ',type:'大型'},
+  {code:'8316',name:'三井住友FG',type:'大型'},
+  {code:'8584',name:'ジャックス',type:'中小型'},
+  {code:'8591',name:'オリックス',type:'大型'},
+  {code:'8593',name:'三菱HCキャピタル',type:'大型'},
+  {code:'8725',name:'MS&AD',type:'大型'},
+  {code:'8750',name:'第一生命HLDGS',type:'大型'},
+  {code:'8766',name:'東京海上HD',type:'大型'},
+  {code:'8898',name:'センチュリー21・ジャパン',type:'中小型'},
+  {code:'9069',name:'センコーグループHLDGS',type:'中小型'},
+  {code:'9142',name:'九州旅客鉄道',type:'大型'},
+  {code:'9233',name:'アジア航測',type:'中小型'},
+  {code:'9303',name:'住友倉庫',type:'中小型'},
+  {code:'9364',name:'上組',type:'中小型'},
+  {code:'9368',name:'キムラユニティー',type:'中小型'},
+  {code:'9381',name:'エーアイテイー',type:'中小型'},
+  {code:'9432',name:'NTT',type:'大型'},
+  {code:'9433',name:'KDDI',type:'大型'},
+  {code:'9513',name:'電源開発',type:'中小型'},
+  {code:'9682',name:'DTS',type:'中小型'},
+  {code:'9757',name:'船井総研ホールディン',type:'中小型'},
+  {code:'9769',name:'学究社',type:'中小型'},
+  {code:'9986',name:'蔵王産業',type:'中小型'},
+];
+
+let priceData = {};
+
+async function fetchStock(code) {
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${code}.T?interval=1d&range=2d&lang=ja`;
+  try {
+    const r = await fetch(url);
+    const d = await r.json();
+    const meta = d?.chart?.result?.[0]?.meta;
+    const closes = d?.chart?.result?.[0]?.indicators?.quote?.[0]?.close;
+    if (!meta) return null;
+    const price = meta.regularMarketPrice;
+    const prev = meta.chartPreviousClose || (closes && closes[closes.length - 2]);
+    const chgAmt = prev ? (price - prev) : 0;
+    const chgPct = prev ? ((price - prev) / prev * 100) : 0;
+    const divYield = meta.dividendYield ? (meta.dividendYield * 100) : null;
+    return { price, chgAmt, chgPct, divYield };
+  } catch(e) { return null; }
+}
+
+async function fetchAll() {
+  const btn = document.getElementById('refresh-btn');
+  const bar = document.getElementById('progress-bar');
+  const fill = document.getElementById('progress-fill');
+  document.getElementById('btn-icon').innerHTML = '<span class="spinner"></span>';
+  document.getElementById('btn-label').textContent = '取得中...';
+  btn.classList.add('loading');
+  bar.style.display = 'block';
+  fill.style.width = '0%';
+
+  const BATCH = 6;
+  for (let i = 0; i < STOCKS.length; i += BATCH) {
+    const batch = STOCKS.slice(i, i + BATCH);
+    await Promise.all(batch.map(async s => {
+      const d = await fetchStock(s.code);
+      if (d) priceData[s.code] = d;
+    }));
+    const pct = Math.min(((i + BATCH) / STOCKS.length) * 100, 100);
+    fill.style.width = pct + '%';
+    renderCards();
+  }
+
+  const now = new Date();
+  document.getElementById('update-time').textContent =
+    `${(now.getMonth()+1).toString().padStart(2,'0')}/${now.getDate().toString().padStart(2,'0')} ${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}`;
+
+  updateStats();
+  btn.classList.remove('loading');
+  document.getElementById('btn-icon').textContent = '↻';
+  document.getElementById('btn-label').textContent = '再取得';
+  bar.style.display = 'none';
+}
+
+function updateStats() {
+  const yields = STOCKS.map(s => priceData[s.code]?.divYield).filter(v => v != null && v > 0);
+  if (!yields.length) return;
+  const avg = yields.reduce((a,b) => a+b, 0) / yields.length;
+  const max = Math.max(...yields);
+  document.getElementById('stat-avg').textContent = avg.toFixed(2) + '%';
+  document.getElementById('stat-max').textContent = max.toFixed(2) + '%';
+}
+
+function renderCards() {
+  const q = document.getElementById('filter-input').value.toLowerCase();
+  const filtered = q ? STOCKS.filter(s => s.code.includes(q) || s.name.toLowerCase().includes(q)) : STOCKS;
+  const large = filtered.filter(s => s.type === '大型');
+  const small = filtered.filter(s => s.type === '中小型');
+
+  let html = '';
+  if (large.length) {
+    html += `<div class="section"><div class="section-label">大型株</div></div><div class="cards">`;
+    large.forEach(s => { html += cardHTML(s); });
+    html += '</div>';
+  }
+  if (small.length) {
+    html += `<div class="section"><div class="section-label">中小型株</div></div><div class="cards">`;
+    small.forEach(s => { html += cardHTML(s); });
+    html += '</div>';
+  }
+  html += `<div class="footer-note">※配当利回りはYahoo Finance予想値。投資判断はご自身で。</div>`;
+  document.getElementById('content').innerHTML = html;
+}
+
+function cardHTML(s) {
+  const d = priceData[s.code];
+  if (!d) {
+    return `<div class="card">
+      <div class="card-left">
+        <div class="card-code">${s.code}</div>
+        <div class="card-name">${s.name}</div>
+        <div class="card-price" style="color:var(--sub)">未取得</div>
+      </div>
+      <div class="card-right"><span class="yield-num yield-na">-</span></div>
+    </div>`;
+  }
+  const price = d.price.toLocaleString('ja-JP', {maximumFractionDigits:1});
+  const sign = d.chgAmt >= 0 ? '+' : '';
+  const chgClass = d.chgAmt < 0 ? 'chg-down' : d.chgAmt > 0 ? 'chg-up' : '';
+  const chgStr = `${sign}${d.chgAmt.toFixed(0)}円(${sign}${d.chgPct.toFixed(2)}%)`;
+  const yld = d.divYield;
+  let yieldHTML = '';
+  if (yld == null || yld <= 0) {
+    yieldHTML = `<span class="yield-num yield-na">-</span>`;
+  } else if (yld >= 5) {
+    yieldHTML = `<span class="yield-badge badge-hi">高利回り</span><br><span class="yield-num yield-hi">${yld.toFixed(2)}%</span>`;
+  } else if (yld >= 4) {
+    yieldHTML = `<span class="yield-badge badge-mid">注目</span><br><span class="yield-num yield-mid">${yld.toFixed(2)}%</span>`;
+  } else {
+    yieldHTML = `<span class="yield-num yield-lo">${yld.toFixed(2)}%</span>`;
+  }
+  return `<div class="card">
+    <div class="card-left">
+      <div class="card-code">${s.code}</div>
+      <div class="card-name">${s.name}</div>
+      <div class="card-price"><span class="${chgClass}">${price}円　${chgStr}</span></div>
+    </div>
+    <div class="card-right">${yieldHTML}</div>
+  </div>`;
+}
+
+renderCards();
+</script>
+</body>
+</html>
